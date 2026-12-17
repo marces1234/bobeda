@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bóveda">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1115">
+<title>Bóveda — gestor de contraseñas</title>
+<style>
+  :root{--bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2a2f3a;--text:#e7e9ee;--muted:#8b93a3;--acc:#5b8cff;--ok:#3ecf8e;--warn:#f5a524;--bad:#ef4444;--r:10px}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  button,input,textarea{font:inherit;color:inherit}
+  .wrap{max-width:860px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 16px 60px}
+  .center{min-height:100vh;display:grid;place-items:center;padding:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px;width:100%;max-width:420px}
+  h1{font-size:22px;margin:0 0 4px}
+  h2{font-size:18px;margin:0 0 16px}
+  .sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  input[type=text],input[type=password],input[type=search],input[type=url],textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;outline:none}
+  input:focus,textarea:focus{border-color:var(--acc)}
+  textarea{min-height:70px;resize:vertical}
+  .btn{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:9px 14px;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:#3a4150}
+  .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  .btn.pri:hover{filter:brightness(1.08)}
+  .btn.danger{color:var(--bad)}
+  .btn.sm{padding:6px 10px;font-size:13px}
+  .btn.full{width:100%;margin-top:20px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row.wrapr{flex-wrap:wrap}
+  .grow{flex:1}
+  .err{color:var(--bad);font-size:13px;min-height:18px;margin-top:10px}
+  .link{background:none;border:0;color:var(--acc);cursor:pointer;padding:0;font-size:13px}
+  .hr{height:1px;background:var(--line);margin:22px 0}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+  header h1{margin:0;flex:1}
+  .list{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+  .item{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+  .avatar{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;font-weight:600;flex:none;color:#fff}
+  .meta{flex:1;min-width:0}
+  .meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta span{color:var(--muted);font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .empty{color:var(--muted);text-align:center;padding:40px 0}
+  .meter{height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+  .meter i{display:block;height:100%;width:0;transition:width .2s,background .2s}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(480px,94vw)}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  .gen{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-top:10px}
+  .gen .row{font-size:13px;color:var(--muted)}
+  .chk{display:flex;align-items:center;gap:6px;margin:0;color:var(--muted);font-size:13px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000;border:1px solid var(--line);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:14px}
+  #toast.show{opacity:1}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .hidden{display:none!important}
+  .foot{color:var(--muted);font-size:12px;margin-top:28px;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- Crear bóveda -->
+<section id="vSetup" class="center hidden">
+  <div class="card">
+    <h1>🔐 Crear tu bóveda</h1>
+    <p class="sub">Elige una contraseña maestra. Es la única que tendrás que recordar y <b>no se puede recuperar</b> si la olvidas.</p>
+    <label for="sPw">Contraseña maestra</label>
+    <input id="sPw" type="password" autocomplete="new-password">
+    <div class="meter"><i id="sMeter"></i></div>
+    <div class="hint" id="sHint">Usa al menos 12 caracteres, mejor una frase de varias palabras.</div>
+    <label for="sPw2">Repítela</label>
+    <input id="sPw2" type="password" autocomplete="new-password">
+    <div class="err" id="sErr"></div>
+    <button class="btn pri full" id="sBtn">Crear bóveda</button>
+    <div class="hr"></div>
+    <button class="link" data-import>¿Ya tienes una copia? Importar archivo de bóveda</button>
+  </div>
+</section>
+
+<!-- Desbloquear -->
+<section id="vLock" class="center hidden">
+  <div class="card">
+    <h1>🔒 Bóveda bloqueada</h1>
+    <p class="sub">Introduce tu contraseña maestra.</p>
+    <input id="lPw" type="password" autocomplete="current-password" placeholder="Contraseña maestra">
+    <div class="err" id="lErr"></div>
+    <button class="btn pri full" id="lBtn">Desbloquear</button>
+    <div class="hr"></div>
+    <div class="row" style="justify-content:space-between">
+      <button class="link" data-import>Importar otra bóveda</button>
+      <button class="link" id="lWipe" style="color:var(--bad)">Borrar bóveda de este navegador</button>
+    </div>
+  </div>
+</section>
+
+<!-- Principal -->
+<section id="vMain" class="hidden">
+  <div class="wrap">
+    <header>
+      <h1>🔐 Bóveda</h1>
+      <button class="btn pri" id="mAdd">+ Añadir</button>
+      <button class="btn" id="mExport" title="Descargar copia cifrada">Exportar copia</button>
+      <button class="btn" id="mMenu">Ajustes</button>
+      <button class="btn" id="mLock">Bloquear</button>
+    </header>
+    <input id="mSearch" type="search" placeholder="Buscar por sitio, usuario o nota…" autocomplete="off">
+    <div class="list" id="mList"></div>
+    <p class="foot">Todo se cifra en este navegador con AES-256-GCM. Nada sale de tu ordenador. Se bloquea sola tras 5 minutos sin actividad.</p>
+  </div>
+</section>
+
+<!-- Diálogo de entrada -->
+<dialog id="dEntry">
+  <h2 id="eTitle">Nueva entrada</h2>
+  <label for="eSite">Sitio o servicio</label>
+  <input id="eSite" type="text" autocomplete="off" placeholder="p. ej. Gmail">
+  <label for="eUrl">Web (opcional)</label>
+  <input id="eUrl" type="url" autocomplete="off" placeholder="https://…">
+  <label for="eUser">Usuario o email</label>
+  <input id="eUser" type="text" autocomplete="off">
+  <label for="ePass">Contraseña</label>
+  <div class="row">
+    <input id="ePass" type="password" autocomplete="off" class="grow mono">
+    <button class="btn sm" id="eShow">Ver</button>
+    <button class="btn sm" id="eGenT">Generar</button>
+  </div>
+  <div class="meter"><i id="eMeter"></i></div>
+  <div class="gen hidden" id="eGen">
+    <div class="row"><span>Longitud: <b id="gLenV">20</b></span><input id="gLen" type="range" min="8" max="64" value="20" class="grow"></div>
+    <div class="row wrapr" style="margin-top:8px;gap:14px">
+      <label class="chk"><input type="checkbox" id="gUp" checked> Mayúsculas</label>
+      <label class="chk"><input type="checkbox" id="gNum" checked> Números</label>
+      <label class="chk"><input type="checkbox" id="gSym" checked> Símbolos</label>
+      <label class="chk"><input type="checkbox" id="gAmb" checked> Evitar ambiguos (l, 1, O, 0)</label>
+    </div>
+    <button class="btn sm" id="gGo" style="margin-top:10px">↻ Generar otra</button>
+  </div>
+  <label for="eNotes">Notas (opcional)</label>
+  <textarea id="eNotes"></textarea>
+  <div class="err" id="eErr"></div>
+  <div class="row" style="margin-top:16px">
+    <button class="btn danger" id="eDel">Eliminar</button>
+    <span class="grow"></span>
+    <button class="btn" id="eCancel">Cancelar</button>
+    <button class="btn pri" id="eSave">Guardar</button>
+  </div>
+</dialog>
+
+<!-- Ajustes -->
+<dialog id="dSettings">
+  <h2>Ajustes</h2>
+  <b style="font-size:14px">Cambiar contraseña maestra</b>
+  <label for="cOld">Actual</label><input id="cOld" type="password" autocomplete="current-password">
+  <label for="cNew">Nueva</label><input id="cNew" type="password" autocomplete="new-password">
+  <div class="meter"><i id="cMeter"></i></div>
+  <label for="cNew2">Repite la nueva</label><input id="cNew2" type="password" autocomplete="new-password">
+  <div class="err" id="cErr"></div>
+  <button class="btn pri" id="cBtn">Cambiar</button>
+  <div class="hr"></div>
+  <b style="font-size:14px">Copias</b>
+  <p class="hint" style="font-size:13px">La bóveda vive en el almacenamiento de este navegador. Si borras los datos del navegador, se pierde: exporta una copia cifrada con regularidad y guárdala en un sitio seguro.</p>
+  <div class="row wrapr">
+    <button class="btn" id="sExport">Exportar copia cifrada</button>
+    <button class="btn" data-import>Importar copia</button>
+  </div>
+  <div class="row" style="margin-top:20px"><span class="grow"></span><button class="btn" id="sClose">Cerrar</button></div>
+</dialog>
+
+<input type="file" id="fileIn" accept=".json,application/json" class="hidden">
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const STORE = 'boveda.v1';
+const ITER = 600000;            // PBKDF2-SHA256, recomendación OWASP
+const AUTOLOCK_MS = 5 * 60 * 1000;
+const CLIP_CLEAR_MS = 30 * 1000;
+
+const $ = id => document.getElementById(id);
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+
+let key = null, salt = null, iter = ITER, data = null, editingId = null, lockTimer = null;
+
+/* ---------- Almacenamiento ---------- */
+function readBlob(){ try { const s = localStorage.getItem(STORE); return s ? JSON.parse(s) : null; } catch { return null; } }
+function writeBlob(b){ try { localStorage.setItem(STORE, JSON.stringify(b)); return true; } catch { toast('No se pudo guardar en el navegador: exporta una copia'); return false; } }
+
+/* ---------- Criptografía ---------- */
+async function deriveKey(pw, s, it){
+  const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt:s, iterations:it, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function sealed(){
+  const iv = rand(12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(data))));
+  return {app:'boveda', v:1, kdf:'PBKDF2-SHA256', iter, salt:b64(salt), iv:b64(iv), ct:b64(ct)};
+}
+async function save(){ writeBlob(await sealed()); }
+async function open(blob, pw){
+  const s = unb64(blob.salt), k = await deriveKey(pw, s, blob.iter);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(blob.iv)}, k, unb64(blob.ct));
+  return {k, s, it:blob.iter, d:JSON.parse(td.decode(pt))};
+}
+
+/* ---------- Vistas ---------- */
+function show(v){ for (const id of ['vSetup','vLock','vMain']) $(id).classList.toggle('hidden', id !== v); }
+function route(){
+  if (key) { show('vMain'); render(); return; }
+  if (readBlob()) { show('vLock'); setTimeout(() => $('lPw').focus(), 0); }
+  else { show('vSetup'); setTimeout(() => $('sPw').focus(), 0); }
+}
+function lock(){
+  key = null; data = null; salt = null;
+  for (const d of document.querySelectorAll('dialog')) if (d.open) d.close();
+  for (const i of document.querySelectorAll('input')) if (i.type !== 'checkbox' && i.type !== 'range' && i.type !== 'file') i.value = '';
+  $('mList').textContent = '';
+  clearTimeout(lockTimer);
+  route();
+}
+function bump(){ if (!key) return; clearTimeout(lockTimer); lockTimer = setTimeout(() => { lock(); toast('Bloqueada por inactividad'); }, AUTOLOCK_MS); }
+['mousemove','keydown','click','touchstart','scroll'].forEach(e => addEventListener(e, bump, {passive:true}));
+
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+
+/* ---------- Fuerza ---------- */
+function strength(pw){
+  if (!pw) return 0;
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26; if (/[A-Z]/.test(pw)) pool += 26;
+  if (/\d/.test(pw)) pool += 10; if (/[^a-zA-Z0-9]/.test(pw)) pool += 32;
+  let bits = pw.length * Math.log2(pool || 1);
+  if (/^(.)\1+$/.test(pw) || /^(1234|qwer|pass|contra)/i.test(pw)) bits = Math.min(bits, 20);
+  return bits;
+}
+function meter(el, pw){
+  const b = strength(pw), pct = Math.min(100, b / 100 * 100);
+  el.style.width = pct + '%';
+  el.style.background = b < 40 ? 'var(--bad)' : b < 65 ? 'var(--warn)' : 'var(--ok)';
+}
+
+/* ---------- Generador ---------- */
+function generate(){
+  const amb = $('gAmb').checked;
+  let lower = 'abcdefghijkmnopqrstuvwxyz' + (amb ? '' : 'l');
+  let upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ' + (amb ? '' : 'IO');
+  let nums = amb ? '23456789' : '0123456789';
+  const syms = '!@#$%^&*()-_=+[]{};:,.?/';
+  const sets = [lower];
+  if ($('gUp').checked) sets.push(upper);
+  if ($('gNum').checked) sets.push(nums);
+  if ($('gSym').checked) sets.push(syms);
+  const all = sets.join(''), len = +$('gLen').value;
+  const pick = s => { const lim = 256 - (256 % s.length); let x; do { x = rand(1)[0]; } while (x >= lim); return s[x % s.length]; };
+  let out;
+  do { out = Array.from({length:len}, () => pick(all)).join(''); }
+  while (!sets.every(s => [...out].some(c => s.includes(c))));   // al menos uno de cada tipo
+  return out;
+}
+
+/* ---------- Lista ---------- */
+const COLORS = ['#5b8cff','#3ecf8e','#f5a524','#e85d9e','#9b6bff','#22b8cf','#ef6b4a','#7cb342'];
+function colorFor(s){ let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
+function render(){
+  const q = $('mSearch').value.trim().toLowerCase();
+  const list = $('mList'); list.textContent = '';
+  const items = data.entries
+    .filter(e => !q || [e.site, e.user, e.url, e.notes].some(f => (f || '').toLowerCase().includes(q)))
+    .sort((a, b) => a.site.localeCompare(b.site, 'es', {sensitivity:'base'}));
+  if (!items.length) {
+    const d = document.createElement('div'); d.className = 'empty';
+    d.textContent = data.entries.length ? 'Sin resultados.' : 'Aún no hay contraseñas. Pulsa “+ Añadir”.';
+    list.append(d); return;
+  }
+  for (const e of items) {
+    const row = document.createElement('div'); row.className = 'item';
+    const av = document.createElement('div'); av.className = 'avatar';
+    av.style.background = colorFor(e.site); av.textContent = (e.site[0] || '?').toUpperCase();
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const b = document.createElement('b'); b.textContent = e.site;
+    const s = document.createElement('span'); s.textContent = e.user || '—';
+    meta.append(b, s);
+    const mk = (txt, fn, title) => { const x = document.createElement('button'); x.className = 'btn sm'; x.textContent = txt; x.title = title || ''; x.onclick = fn; return x; };
+    const acts = document.createElement('div'); acts.className = 'row';
+    if (e.user) acts.append(mk('Usuario', () => copy(e.user, 'Usuario copiado'), 'Copiar usuario'));
+    acts.append(mk('Contraseña', () => copy(e.pass, 'Contraseña copiada · se borrará en 30 s', true), 'Copiar contraseña'));
+    acts.append(mk('Editar', () => openEntry(e.id)));
+    row.append(av, meta, acts);
+    list.append(row);
+  }
+}
+
+let clipT;
+async function copy(text, msg, sensitive){
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select();
+    document.execCommand('copy'); t.remove();
+  }
+  toast(msg);
+  if (sensitive) {
+    clearTimeout(clipT);
+    clipT = setTimeout(async () => { try { if ((await navigator.clipboard.readText()) === text) await navigator.clipboard.writeText(''); } catch { try { await navigator.clipboard.writeText(''); } catch {} } }, CLIP_CLEAR_MS);
+  }
+}
+
+/* ---------- Editor de entradas ---------- */
+function openEntry(id){
+  editingId = id || null;
+  const e = id ? data.entries.find(x => x.id === id) : {site:'', url:'', user:'', pass:'', notes:''};
+  $('eTitle').textContent = id ? 'Editar entrada' : 'Nueva entrada';
+  $('eSite').value = e.site; $('eUrl').value = e.url || ''; $('eUser').value = e.user || '';
+  $('ePass').value = e.pass || ''; $('eNotes').value = e.notes || '';
+  $('ePass').type = 'password'; $('eShow').textContent = 'Ver';
+  $('eGen').classList.add('hidden'); $('eErr').textContent = '';
+  $('eDel').classList.toggle('hidden', !id);
+  meter($('eMeter'), $('ePass').value);
+  $('dEntry').showModal(); $('eSite').focus();
+}
+$('mAdd').onclick = () => openEntry();
+$('eCancel').onclick = () => $('dEntry').close();
+$('eShow').onclick = () => { const p = $('ePass'); const v = p.type === 'password'; p.type = v ? 'text' : 'password'; $('eShow').textContent = v ? 'Ocultar' : 'Ver'; };
+$('eGenT').onclick = () => { const g = $('eGen'); g.classList.toggle('hidden'); if (!g.classList.contains('hidden')) setGen(); };
+function setGen(){ $('ePass').value = generate(); $('ePass').type = 'text'; $('eShow').textContent = 'Ocultar'; meter($('eMeter'), $('ePass').value); }
+$('gGo').onclick = setGen;
+$('gLen').oninput = () => { $('gLenV').textContent = $('gLen').value; setGen(); };
+['gUp','gNum','gSym','gAmb'].forEach(id => $(id).onchange = setGen);
+$('ePass').oninput = () => meter($('eMeter'), $('ePass').value);
+$('eSave').onclick = async () => {
+  const site = $('eSite').value.trim(), pass = $('ePass').value;
+  if (!site) { $('eErr').textContent = 'Pon el nombre del sitio.'; return; }
+  if (!pass) { $('eErr').textContent = 'Falta la contraseña.'; return; }
+  const entry = {site, url:$('eUrl').value.trim(), user:$('eUser').value.trim(), pass, notes:$('eNotes').value, updated:Date.now()};
+  if (editingId) Object.assign(data.entries.find(x => x.id === editingId), entry);
+  else data.entries.push({id:b64(rand(9)), created:Date.now(), ...entry});
+  await save(); $('dEntry').close(); render(); toast('Guardado');
+};
+$('eDel').onclick = async () => {
+  const e = data.entries.find(x => x.id === editingId);
+  if (!confirm(`¿Eliminar “${e.site}”? No se puede deshacer.`)) return;
+  data.entries = data.entries.filter(x => x.id !== editingId);
+  await save(); $('dEntry').close(); render(); toast('Eliminada');
+};
+
+/* ---------- Crear / desbloquear ---------- */
+$('sPw').oninput = () => meter($('sMeter'), $('sPw').value);
+$('sBtn').onclick = async () => {
+  const a = $('sPw').value, b = $('sPw2').value;
+  if (a.length < 10) { $('sErr').textContent = 'Usa al menos 10 caracteres (mejor 14 o más).'; return; }
+  if (a !== b) { $('sErr').textContent = 'Las contraseñas no coinciden.'; return; }
+  $('sBtn').disabled = true; $('sBtn').textContent = 'Creando…';
+  salt = rand(16); iter = ITER; key = await deriveKey(a, salt, iter);
+  data = {entries:[]}; await save();
+  $('sBtn').disabled = false; $('sBtn').textContent = 'Crear bóveda';
+  $('sPw').value = $('sPw2').value = ''; bump(); route();
+};
+$('sPw2').onkeydown = e => { if (e.key === 'Enter') $('sBtn').click(); };
+
+$('lBtn').onclick = async () => {
+  const pw = $('lPw').value; if (!pw) return;
+  $('lBtn').disabled = true; $('lBtn').textContent = 'Comprobando…'; $('lErr').textContent = '';
+  try { const r = await open(readBlob(), pw); key = r.k; salt = r.s; iter = r.it; data = r.d; $('lPw').value = ''; bump(); route(); }
+  catch { $('lErr').textContent = 'Contraseña incorrecta.'; $('lPw').select(); }
+  $('lBtn').disabled = false; $('lBtn').textContent = 'Desbloquear';
+};
+$('lPw').onkeydown = e => { if (e.key === 'Enter') $('lBtn').click(); };
+$('lWipe').onclick = () => {
+  if (!confirm('Esto borra la bóveda guardada en este navegador. Si no tienes una copia exportada, perderás todas tus contraseñas. ¿Continuar?')) return;
+  if (prompt('Escribe BORRAR para confirmar') !== 'BORRAR') return;
+  try { localStorage.removeItem(STORE); } catch {}
+  route();
+};
+
+/* ---------- Principal ---------- */
+$('mLock').onclick = lock;
+$('mSearch').oninput = render;
+$('mMenu').onclick = () => { ['cOld','cNew','cNew2'].forEach(i => $(i).value = ''); $('cErr').textContent = ''; meter($('cMeter'), ''); $('dSettings').showModal(); };
+$('sClose').onclick = () => $('dSettings').close();
+$('cNew').oninput = () => meter($('cMeter'), $('cNew').value);
+$('cBtn').onclick = async () => {
+  const o = $('cOld').value, n = $('cNew').value, n2 = $('cNew2').value;
+  $('cErr').textContent = '';
+  try { await open(await sealed(), o); } catch { $('cErr').textContent = 'La contraseña actual no es correcta.'; return; }
+  if (n.length < 10) { $('cErr').textContent = 'La nueva debe tener al menos 10 caracteres.'; return; }
+  if (n !== n2) { $('cErr').textContent = 'Las nuevas no coinciden.'; return; }
+  salt = rand(16); iter = ITER; key = await deriveKey(n, salt, iter); await save();
+  $('dSettings').close(); toast('Contraseña maestra cambiada · exporta una copia nueva');
+};
+
+/* ---------- Exportar / importar ---------- */
+async function exportVault(){
+  const blob = new Blob([JSON.stringify(await sealed(), null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `boveda-${new Date().toISOString().slice(0,10)}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Copia cifrada descargada');
+}
+$('mExport').onclick = exportVault; $('sExport').onclick = exportVault;
+document.querySelectorAll('[data-import]').forEach(b => b.onclick = () => $('fileIn').click());
+$('fileIn').onchange = async () => {
+  const f = $('fileIn').files[0]; $('fileIn').value = ''; if (!f) return;
+  let blob;
+  try { blob = JSON.parse(await f.text()); if (blob.app !== 'boveda' || !blob.ct) throw 0; }
+  catch { alert('Ese archivo no es una copia de Bóveda válida.'); return; }
+  if (readBlob() && !confirm('Importar reemplazará la bóveda guardada en este navegador. ¿Continuar?')) return;
+  const pw = prompt('Contraseña maestra de esa copia:'); if (!pw) return;
+  try { const r = await open(blob, pw); key = r.k; salt = r.s; iter = r.it; data = r.d; await save(); bump(); route(); toast(`Importadas ${data.entries.length} entradas`); }
+  catch { alert('Contraseña incorrecta para esa copia. No se ha cambiado nada.'); }
+};
+
+if (!window.crypto || !crypto.subtle) {
+  document.body.innerHTML = '<div class="center"><div class="card"><h1>Navegador no compatible</h1><p class="sub">Abre este archivo con una versión reciente de Chrome, Firefox, Edge o Safari.</p></div></div>';
+  return;
+}
+addEventListener('pagehide', () => { key = null; data = null; });
+route();
+})();
+</script>
+</body>
+</html>
